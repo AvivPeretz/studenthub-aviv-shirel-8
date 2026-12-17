@@ -9,6 +9,7 @@ import sqlite3
 from contextlib import contextmanager
 
 from cart_service import CartItem
+from student import Student
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS departments (name TEXT PRIMARY KEY);
@@ -34,6 +35,16 @@ CREATE TABLE IF NOT EXISTS cart_items (
     name        TEXT NOT NULL,
     final_price REAL NOT NULL,
     UNIQUE (student_id, course_id)
+);
+"""
+
+STUDENT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS students (
+    position     INTEGER PRIMARY KEY AUTOINCREMENT,
+    id           TEXT NOT NULL UNIQUE,
+    name         TEXT NOT NULL,
+    department   TEXT NOT NULL,
+    is_excellent INTEGER NOT NULL
 );
 """
 
@@ -126,3 +137,36 @@ class SqliteCartRepository(_SqliteRepository):
                        # two requests at the same moment: the second one is ignored, not an error
                        " VALUES (?, ?, ?, ?) ON CONFLICT (student_id, course_id) DO NOTHING",
                        (student_id, item.course_id, item.name, item.final_price))
+
+
+class SqliteStudentRepository(_SqliteRepository):
+    """IStudentRepository in SQLite."""
+
+    def __init__(self, path: str):
+        super().__init__(path, STUDENT_SCHEMA)
+
+    def seed(self, rows: list[dict]) -> None:
+        """Loads the first students, only if the table is empty."""
+        with self._connect() as db:
+            if db.execute("SELECT COUNT(*) FROM students").fetchone()[0]:
+                return
+            db.executemany("INSERT INTO students (id, name, department, is_excellent) VALUES (?, ?, ?, ?)",
+                           [(row["id"], row["name"], row["department"], row.get("is_excellent", False))
+                            for row in rows])
+
+    def all(self) -> list[Student]:
+        with self._connect() as db:
+            rows = db.execute("SELECT id, name, department, is_excellent FROM students"
+                              " ORDER BY position").fetchall()
+            return [self._to_student(row) for row in rows]
+
+    def get(self, student_id: str) -> Student | None:
+        with self._connect() as db:
+            row = db.execute("SELECT id, name, department, is_excellent FROM students"
+                             " WHERE id = ?", (student_id,)).fetchone()
+            return self._to_student(row) if row else None
+
+    @staticmethod
+    def _to_student(row) -> Student:
+        # SQLite has no bool type, it gives back 0 or 1
+        return Student(row["id"], row["name"], row["department"], is_excellent=bool(row["is_excellent"]))
