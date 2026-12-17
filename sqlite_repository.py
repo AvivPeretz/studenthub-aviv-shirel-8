@@ -156,12 +156,14 @@ class SqliteStudentRepository(_SqliteRepository):
 
     def all(self) -> list[Student]:
         with self._connect() as db:
-            rows = db.execute("SELECT * FROM students ORDER BY position").fetchall()
+            rows = db.execute("SELECT id, name, department, is_excellent FROM students"
+                              " ORDER BY position").fetchall()
             return [self._to_student(row) for row in rows]
 
     def get(self, student_id: str) -> Student | None:
         with self._connect() as db:
-            row = db.execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
+            row = db.execute("SELECT id, name, department, is_excellent FROM students"
+                             " WHERE id = ?", (student_id,)).fetchone()
             return self._to_student(row) if row else None
 
     @staticmethod
