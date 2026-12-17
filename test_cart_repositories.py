@@ -62,6 +62,24 @@ def test_changing_the_returned_list_does_not_change_the_cart(cart_repo):
     assert cart_repo.items_of("1") == [INTRO]
 
 
+# ---------- only SQLite: two requests at the same moment ----------
+class StaleCartRepository(SqliteCartRepository):
+    """Always shows an empty cart, like a request that checked before the other one was saved."""
+
+    def items_of(self, student_id):
+        return []
+
+
+def test_same_course_from_two_requests_at_once_is_saved_once(tmp_path):
+    path = str(tmp_path / "carts.db")
+    app = create_app(InMemoryCourseRepository(COURSES_DB), InMemoryStudentRepository(STUDENTS_DB),
+                     StaleCartRepository(path))
+    for _ in range(2):
+        response = app.test_client().post("/api/v1/students/1/cart/items", json={"course_id": "101"})
+        assert response.status_code == 201      # the second one does not fail with 500
+    assert SqliteCartRepository(path).items_of("1") == [INTRO]
+
+
 # ---------- CartService works the same on every implementation ----------
 def test_cart_service_uses_the_injected_repository(cart_repo):
     cart = CartService(CourseService(InMemoryCourseRepository(COURSES_DB)), carts=cart_repo)
