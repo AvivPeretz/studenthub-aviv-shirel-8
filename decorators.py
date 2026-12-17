@@ -85,6 +85,9 @@ def rate_limit(max_requests, window_seconds, clock=time.monotonic):
         def wrapper(*args, **kwargs):
             with lock:
                 now = clock()
+                # forget clients with no request in the last window, so the dict does not keep growing
+                for client in [c for c, sent in recent.items() if now - sent[-1] >= window_seconds]:
+                    del recent[client]
                 times = recent.setdefault(request.remote_addr, deque())
                 while times and now - times[0] >= window_seconds:
                     times.popleft()
