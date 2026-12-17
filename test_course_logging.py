@@ -14,7 +14,8 @@ def test_every_call_is_logged_and_the_answer_is_the_same(caplog):
         assert repo.departments() == inner.departments()
         assert repo.courses_in("cs") == inner.courses_in("cs")
         assert repo.courses_in("art") is None
-    assert caplog.messages == ["departments()", "courses_in('cs')", "courses_in('art')"]
+    assert caplog.messages == ["courses.departments()", "courses.courses_in('cs')",
+                               "courses.courses_in('art')"]
 
 
 def test_one_request_for_cs_courses_reads_the_data_seven_times(caplog):
@@ -24,4 +25,4 @@ def test_one_request_for_cs_courses_reads_the_data_seven_times(caplog):
         assert client.get("/api/v1/courses?dept=cs").status_code == 200
     # 1 call for the list, and 2 more calls to find the name of each of the 3 prereqs
     calls = [r.getMessage() for r in caplog.records if r.name == "studenthub.data"]
-    assert calls == ["courses_in('cs')"] + ["departments()", "courses_in('cs')"] * 3
+    assert calls == ["courses.courses_in('cs')"] + ["courses.departments()", "courses.courses_in('cs')"] * 3

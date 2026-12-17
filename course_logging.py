@@ -15,9 +15,9 @@ class LoggingCourseRepository:
         self._inner = inner
 
     def departments(self) -> list[str]:
-        log.info("departments()")
+        log.info("courses.departments()")
         return self._inner.departments()
 
     def courses_in(self, dept: str) -> list[dict] | None:
-        log.info("courses_in(%r)", dept)
+        log.info("courses.courses_in(%r)", dept)
         return self._inner.courses_in(dept)
