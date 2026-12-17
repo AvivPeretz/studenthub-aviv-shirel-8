@@ -9,7 +9,10 @@
 # זה אותו רעיון כמו תבנית Decorator של GoF: עוטף עם אותו "ממשק" (כאן: אותה חתימה), ומוסיף התנהגות.
 import json
 import logging
+import math
+import threading
 import time
+from collections import deque
 from functools import wraps
 
 from flask import jsonify, make_response, request
@@ -61,6 +64,38 @@ def require_json(*fields):
             if not isinstance(body, dict) or any(field not in body for field in fields):
                 example = json.dumps({field: "..." for field in fields})
                 return jsonify({"error": f"Body must be JSON like {example}"}), 400
+            return view(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def rate_limit(max_requests, window_seconds, clock=time.monotonic):
+    """Allows max_requests per client (IP address) in every window of window_seconds.
+
+    Over the limit: 429 with a JSON error and a Retry-After header, and the view does not run.
+    The window is sliding: a request leaves the count window_seconds after it was sent.
+    Blocked requests are not counted.
+    The clock is injected, so tests can move the time without waiting.
+    """
+    def decorator(view):
+        recent = {}                     # client address -> times of its last allowed requests
+        lock = threading.Lock()         # Flask runs requests in different threads
+
+        @wraps(view)
+        def wrapper(*args, **kwargs):
+            with lock:
+                now = clock()
+                times = recent.setdefault(request.remote_addr, deque())
+                while times and now - times[0] >= window_seconds:
+                    times.popleft()
+                blocked = len(times) >= max_requests
+                if blocked:
+                    retry_after = math.ceil(window_seconds - (now - times[0]))
+                else:
+                    times.append(now)
+            if blocked:
+                error = f"Too many requests. Try again in {retry_after} seconds"
+                return jsonify({"error": error}), 429, {"Retry-After": str(retry_after)}
             return view(*args, **kwargs)
         return wrapper
     return decorator
