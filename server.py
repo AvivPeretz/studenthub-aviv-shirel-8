@@ -16,12 +16,11 @@ from flask import Flask
 from cart_service import CartService
 from catalog_service import CatalogService
 from data import COURSES_DB, STUDENTS_DB
-from repositories import (ICartRepository, ICourseRepository, InMemoryCartRepository, InMemoryStudentRepository,
-                          IStudentRepository)
+from repositories import ICartRepository, ICourseRepository, InMemoryCartRepository, IStudentRepository
 from routes.catalog import catalog_routes
 from routes.students import student_routes
 from services import CourseService
-from sqlite_repository import SqliteCartRepository, SqliteCourseRepository
+from sqlite_repository import SqliteCartRepository, SqliteCourseRepository, SqliteStudentRepository
 
 
 def create_app(course_repo: ICourseRepository, student_repo: IStudentRepository,
@@ -51,5 +50,7 @@ if __name__ == "__main__":
     courses = SqliteCourseRepository(db_path)
     courses.seed(COURSES_DB)                                    # רק בהרצה הראשונה (DB ריק)
     carts = SqliteCartRepository(db_path)                       # STU-801: carts in the same file
-    app = create_app(courses, InMemoryStudentRepository(STUDENTS_DB), carts)
+    students = SqliteStudentRepository(db_path)                 # bonus: students in the same file
+    students.seed(STUDENTS_DB)
+    app = create_app(courses, students, carts)
     app.run(debug=True)
