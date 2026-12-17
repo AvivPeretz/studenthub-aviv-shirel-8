@@ -123,5 +123,6 @@ class SqliteCartRepository(_SqliteRepository):
     def add(self, student_id: str, item: CartItem) -> None:
         with self._connect() as db:
             db.execute("INSERT INTO cart_items (student_id, course_id, name, final_price)"
-                       " VALUES (?, ?, ?, ?)",
+                       # two requests at the same moment: the second one is ignored, not an error
+                       " VALUES (?, ?, ?, ?) ON CONFLICT (student_id, course_id) DO NOTHING",
                        (student_id, item.course_id, item.name, item.final_price))
