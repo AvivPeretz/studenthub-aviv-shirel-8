@@ -6,9 +6,12 @@
 #
 # החוזה (Protocol, כמו ICourseView במעבדה 6): כל מחלקה עם אותן מתודות "היא" Repository,
 # גם בלי לרשת. בבדיקות (test_repositories.py) כל מימוש חייב לעבור את אותן בדיקות חוזה.
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from student import Student
+
+if TYPE_CHECKING:       # type hints only. A normal import is circular: cart_service -> services -> repositories
+    from cart_service import CartItem
 
 
 # ---------- קורסים ----------
@@ -80,3 +83,31 @@ class InMemoryStudentRepository:
 
     def get(self, student_id: str) -> Student | None:
         return self._students.get(student_id)       # .get: None אם אין סטודנט כזה (ולא KeyError)
+
+
+# ---------- carts ----------
+class ICartRepository(Protocol):
+    """Stores the cart items of every student.
+
+    It only stores. Business rules (no duplicates, prices) stay in CartService.
+    There are two operations, because CartService does not need more than that.
+    """
+
+    def items_of(self, student_id: str) -> "list[CartItem]":
+        """All the items in the student's cart.
+
+        - No cart yet: returns [] (never None, never an error).
+        - Order: the order in which the items were added, oldest first.
+        - The list is a copy: changing it does not change what is stored.
+        - Each student has a separate cart.
+        """
+        ...
+
+    def add(self, student_id: str, item: "CartItem") -> None:
+        """Adds one item to the end of the student's cart.
+
+        - The first add creates the cart. No setup is needed before it.
+        - The item is stored as given, including the price at the time of adding.
+        - The caller must check first that the course is not in the cart.
+        """
+        ...
