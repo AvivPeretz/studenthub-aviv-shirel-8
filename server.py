@@ -9,6 +9,7 @@
 #
 # הרצה:  python server.py      ואז בדפדפן: http://127.0.0.1:5000/api/v1/courses?dept=cs&student=1
 import logging
+import time
 
 from flask import Flask
 
@@ -24,7 +25,7 @@ from sqlite_repository import SqliteCartRepository, SqliteCourseRepository
 
 
 def create_app(course_repo: ICourseRepository, student_repo: IStudentRepository,
-               cart_repo: ICartRepository | None = None) -> Flask:
+               cart_repo: ICartRepository | None = None, clock=time.monotonic) -> Flask:
     """App Factory + Composition Root.
 
     מקבל את מקורות הנתונים (Repositories) מבחוץ, בונה את השירותים, ומחבר אותם לנתיבים.
@@ -38,7 +39,7 @@ def create_app(course_repo: ICourseRepository, student_repo: IStudentRepository,
 
     app = Flask(__name__)
     app.register_blueprint(catalog_routes(catalog, student_repo), url_prefix="/api/v1")
-    app.register_blueprint(student_routes(cart, student_repo), url_prefix="/api/v1")
+    app.register_blueprint(student_routes(cart, student_repo, clock), url_prefix="/api/v1")
     return app
 
 
