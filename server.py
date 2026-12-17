@@ -15,14 +15,16 @@ from flask import Flask
 from cart_service import CartService
 from catalog_service import CatalogService
 from data import COURSES_DB, STUDENTS_DB
-from repositories import ICourseRepository, InMemoryCourseRepository, InMemoryStudentRepository, IStudentRepository
+from repositories import (ICartRepository, ICourseRepository, InMemoryCartRepository, InMemoryStudentRepository,
+                          IStudentRepository)
 from routes.catalog import catalog_routes
 from routes.students import student_routes
 from services import CourseService
-from sqlite_repository import SqliteCourseRepository
+from sqlite_repository import SqliteCartRepository, SqliteCourseRepository
 
 
-def create_app(course_repo: ICourseRepository, student_repo: IStudentRepository) -> Flask:
+def create_app(course_repo: ICourseRepository, student_repo: IStudentRepository,
+               cart_repo: ICartRepository | None = None) -> Flask:
     """App Factory + Composition Root.
 
     מקבל את מקורות הנתונים (Repositories) מבחוץ, בונה את השירותים, ומחבר אותם לנתיבים.
@@ -30,7 +32,9 @@ def create_app(course_repo: ICourseRepository, student_repo: IStudentRepository)
     """
     courses = CourseService(course_repo)
     catalog = CatalogService(courses)
-    cart = CartService(courses)                         # עגלה אחת לאפליקציה הזו, לא לכל המודול
+    if cart_repo is None:
+        cart_repo = InMemoryCartRepository()            # default for tests: new empty carts for each app
+    cart = CartService(courses, carts=cart_repo)        # עגלה אחת לאפליקציה הזו, לא לכל המודול
 
     app = Flask(__name__)
     app.register_blueprint(catalog_routes(catalog, student_repo), url_prefix="/api/v1")
@@ -42,7 +46,9 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")   # step-3: @log_request
     # כאן, ורק כאן, מחליטים מאיפה מגיעים הנתונים "באמת"
     # step-4: הקורסים עברו ל-SQLite. זה השינוי היחיד במערכת (היה: InMemoryCourseRepository(COURSES_DB))
-    courses = SqliteCourseRepository("studenthub.db")
+    db_path = "studenthub.db"
+    courses = SqliteCourseRepository(db_path)
     courses.seed(COURSES_DB)                                    # רק בהרצה הראשונה (DB ריק)
-    app = create_app(courses, InMemoryStudentRepository(STUDENTS_DB))
+    carts = SqliteCartRepository(db_path)                       # STU-801: carts in the same file
+    app = create_app(courses, InMemoryStudentRepository(STUDENTS_DB), carts)
     app.run(debug=True)
