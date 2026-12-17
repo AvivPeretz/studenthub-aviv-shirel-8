@@ -111,3 +111,16 @@ class ICartRepository(Protocol):
         - The caller must check first that the course is not in the cart.
         """
         ...
+
+
+class InMemoryCartRepository:
+    """Keeps the carts in a dict. They are lost when the process stops."""
+
+    def __init__(self):
+        self._carts: "dict[str, list[CartItem]]" = {}
+
+    def items_of(self, student_id: str) -> "list[CartItem]":
+        return list(self._carts.get(student_id, []))        # a copy, as the contract says
+
+    def add(self, student_id: str, item: "CartItem") -> None:
+        self._carts.setdefault(student_id, []).append(item)
