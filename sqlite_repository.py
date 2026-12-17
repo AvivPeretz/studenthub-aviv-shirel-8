@@ -8,6 +8,8 @@
 import sqlite3
 from contextlib import contextmanager
 
+from cart_service import CartItem
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS departments (name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS courses (
@@ -24,11 +26,25 @@ CREATE TABLE IF NOT EXISTS prereqs (
 """
 
 
-class SqliteCourseRepository:
-    def __init__(self, path: str):
+CART_SCHEMA = """
+CREATE TABLE IF NOT EXISTS cart_items (
+    position    INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id  TEXT NOT NULL,
+    course_id   TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    final_price REAL NOT NULL,
+    UNIQUE (student_id, course_id)
+);
+"""
+
+
+class _SqliteRepository:
+    """Shared by all the SQLite repositories: creates the tables and opens connections."""
+
+    def __init__(self, path: str, schema: str):
         self._path = path
         with self._connect() as db:
-            db.executescript(SCHEMA)
+            db.executescript(schema)
 
     # 🐍 פייתון: @contextmanager הופך פונקציה עם yield למשהו שכותבים אחרי with:
     #        with self._connect() as db:   <- רץ מה שלפני ה-yield (connect). db = מה שה-yield מוסר
@@ -47,6 +63,11 @@ class SqliteCourseRepository:
                 yield db
         finally:
             db.close()
+
+
+class SqliteCourseRepository(_SqliteRepository):
+    def __init__(self, path: str):
+        super().__init__(path, SCHEMA)
 
     def seed(self, data: dict[str, list[dict]]) -> None:
         """טוען נתונים התחלתיים, רק אם הטבלה ריקה (כדי לא לדרוס שינויים בהרצה הבאה)."""
@@ -85,3 +106,22 @@ class SqliteCourseRepository:
         rows = db.execute("SELECT prereq_id FROM prereqs WHERE course_id = ? ORDER BY position",
                           (course_id,))
         return [row["prereq_id"] for row in rows]
+
+
+class SqliteCartRepository(_SqliteRepository):
+    """ICartRepository in SQLite. It can use the same file as the courses."""
+
+    def __init__(self, path: str):
+        super().__init__(path, CART_SCHEMA)
+
+    def items_of(self, student_id: str) -> list[CartItem]:
+        with self._connect() as db:
+            rows = db.execute("SELECT course_id, name, final_price FROM cart_items"
+                              " WHERE student_id = ? ORDER BY position", (student_id,))
+            return [CartItem(row["course_id"], row["name"], row["final_price"]) for row in rows]
+
+    def add(self, student_id: str, item: CartItem) -> None:
+        with self._connect() as db:
+            db.execute("INSERT INTO cart_items (student_id, course_id, name, final_price)"
+                       " VALUES (?, ?, ?, ?)",
+                       (student_id, item.course_id, item.name, item.final_price))
