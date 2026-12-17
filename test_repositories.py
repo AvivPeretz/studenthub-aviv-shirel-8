@@ -6,7 +6,7 @@
 import pytest
 
 from repositories import InMemoryCourseRepository, InMemoryStudentRepository
-from sqlite_repository import SqliteCourseRepository
+from sqlite_repository import SqliteCourseRepository, SqliteStudentRepository
 
 TEST_DB = {
     "cs": [
@@ -55,11 +55,22 @@ def test_caller_cannot_change_the_stored_data(repo):
 
 
 # ---------- סטודנטים ----------
-def test_student_repository():
-    students = InMemoryStudentRepository([
-        {"id": "1", "name": "Dana", "department": "cs"},
-        {"id": "3", "name": "Noa", "department": "cs", "is_excellent": True},
-    ])
+TEST_STUDENTS = [
+    {"id": "1", "name": "Dana", "department": "cs"},
+    {"id": "3", "name": "Noa", "department": "cs", "is_excellent": True},
+]
+
+
+@pytest.fixture(params=["memory", "sqlite"])
+def students(request, tmp_path):
+    if request.param == "memory":
+        return InMemoryStudentRepository(TEST_STUDENTS)
+    repo = SqliteStudentRepository(str(tmp_path / "students.db"))
+    repo.seed(TEST_STUDENTS)
+    return repo
+
+
+def test_student_repository(students):
     assert [s.name for s in students.all()] == ["Dana", "Noa"]
     assert students.get("3").is_excellent is True
     assert students.get("42") is None
@@ -74,3 +85,11 @@ def test_sqlite_keeps_data_between_instances(tmp_path):
     again.seed({"art": []})                                 # לא דורס: ה-DB כבר לא ריק
     assert again.courses_in("cs")[1]["prereqs"] == ["202", "101"]
     assert again.courses_in("art") is None
+
+
+def test_sqlite_seed_does_not_overwrite_students(tmp_path):
+    path = str(tmp_path / "studenthub.db")
+    SqliteStudentRepository(path).seed(TEST_STUDENTS)
+    again = SqliteStudentRepository(path)
+    again.seed([{"id": "9", "name": "Other", "department": "math"}])
+    assert [s.id for s in again.all()] == ["1", "3"]
