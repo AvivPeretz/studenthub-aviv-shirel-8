@@ -1,13 +1,15 @@
 # routes/students.py - הקונטרולרים של סטודנטים ושל העגלה שלהם
+import time
+
 from flask import Blueprint, jsonify, request
 
 from cart_service import AddResult, CartService
-from decorators import log_request, require_json
+from decorators import log_request, rate_limit, require_json
 from repositories import IStudentRepository
 from student import Student
 
 
-def student_routes(cart: CartService, students: IStudentRepository) -> Blueprint:
+def student_routes(cart: CartService, students: IStudentRepository, clock=time.monotonic) -> Blueprint:
     bp = Blueprint("students", __name__)
 
     def cart_json(student: Student) -> dict:
@@ -36,8 +38,9 @@ def student_routes(cart: CartService, students: IStudentRepository) -> Blueprint
             return jsonify({"error": f"Student '{student_id}' not found"}), 404
         return jsonify(cart_json(student)), 200
 
-    @bp.post("/students/<student_id>/cart/items")    # 3. (החיצוני) רושם את מה שמתחתיו כנתיב
-    @log_request                                      # 2. מודד ורושם ללוג, גם תשובות 400
+    @bp.post("/students/<student_id>/cart/items")    # 4. (החיצוני) רושם את מה שמתחתיו כנתיב
+    @log_request                                      # 3. מודד ורושם ללוג, גם תשובות 400 ו-429
+    @rate_limit(5, 60, clock)                         # 2. counts every POST, also ones with a bad body
     @require_json("course_id")                        # 1. (הפנימי) בודק את הגוף לפני שהנתיב רץ
     def add_to_cart(student_id):
         """POST /api/v1/students/1/cart/items   עם גוף JSON: {"course_id": "101"}"""
