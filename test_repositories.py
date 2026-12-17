@@ -5,6 +5,7 @@
 # step-4: הוספנו את SQLite לרשימה (params). אותן בדיקות, בלי לשנות אף אחת.
 import pytest
 
+from course_logging import LoggingCourseRepository
 from repositories import InMemoryCourseRepository, InMemoryStudentRepository
 from sqlite_repository import SqliteCourseRepository
 
@@ -25,10 +26,12 @@ def make_course_repo(kind, data, tmp_path):
         repo = SqliteCourseRepository(str(tmp_path / "test.db"))    # קובץ חדש לכל בדיקה
         repo.seed(data)
         return repo
+    if kind == "logging":
+        return LoggingCourseRepository(InMemoryCourseRepository(data))
     raise ValueError(kind)
 
 
-@pytest.fixture(params=["memory", "sqlite"])
+@pytest.fixture(params=["memory", "sqlite", "logging"])
 def repo(request, tmp_path):
     return make_course_repo(request.param, TEST_DB, tmp_path)
 

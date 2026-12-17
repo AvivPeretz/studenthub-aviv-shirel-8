@@ -15,6 +15,7 @@ from flask import Flask
 
 from cart_service import CartService
 from catalog_service import CatalogService
+from course_logging import LoggingCourseRepository
 from data import COURSES_DB, STUDENTS_DB
 from repositories import (ICartRepository, ICourseRepository, InMemoryCartRepository, InMemoryStudentRepository,
                           IStudentRepository)
@@ -50,6 +51,7 @@ if __name__ == "__main__":
     db_path = "studenthub.db"
     courses = SqliteCourseRepository(db_path)
     courses.seed(COURSES_DB)                                    # רק בהרצה הראשונה (DB ריק)
+    courses = LoggingCourseRepository(courses)                  # bonus: log every call to the courses data
     carts = SqliteCartRepository(db_path)                       # STU-801: carts in the same file
     app = create_app(courses, InMemoryStudentRepository(STUDENTS_DB), carts)
     app.run(debug=True)
